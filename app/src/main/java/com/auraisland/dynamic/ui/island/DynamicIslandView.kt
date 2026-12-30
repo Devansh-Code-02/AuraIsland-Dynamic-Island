@@ -14,6 +14,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -26,9 +28,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import com.auraisland.dynamic.data.IslandCommand
@@ -54,6 +59,10 @@ fun DynamicIslandView(
     bounds: IslandLayoutBounds,
     artwork: Bitmap? = null,
     isInteractive: Boolean = true,
+    isRepositionMode: Boolean = false,
+    onDragDelta: (Float, Float) -> Unit = { _, _ -> },
+    onDragEnd: () -> Unit = {},
+    onFinishReposition: () -> Unit = {},
     onGestureAction: (GestureAction) -> Unit = {},
     onCommand: (IslandCommand) -> Unit = {},
     modifier: Modifier = Modifier
@@ -93,17 +102,20 @@ fun DynamicIslandView(
     )
 
     val appGlowOverride = activity?.let { settings.appThemes[it.packageName]?.customGlowEnabled }
-    val glowEnabled = appGlowOverride ?: settings.edgeGlowEnabled
-    val borderBrush = if (glowEnabled) {
-        Brush.linearGradient(
+    val glowEnabled = (appGlowOverride ?: settings.edgeGlowEnabled) || isRepositionMode
+    val shadowAlphaScale = (settings.shadowElevationDp / 24f).coerceIn(0f, 1f)
+    val borderBrush = when {
+        isRepositionMode -> Brush.linearGradient(
+            listOf(Color(0xFF38BDF8), Color(0xFF6C8CFF), Color(0xFF30D158))
+        )
+        glowEnabled -> Brush.linearGradient(
             listOf(
                 accent.copy(alpha = (0.85f * settings.edgeGlowIntensity).coerceIn(0f, 1f)),
                 Color(palette.secondaryArgb).copy(alpha = (0.45f * settings.edgeGlowIntensity).coerceIn(0f, 1f)),
                 Color(settings.borderColorArgb)
             )
         )
-    } else {
-        Brush.linearGradient(
+        else -> Brush.linearGradient(
             listOf(Color(settings.borderColorArgb), Color(settings.borderColorArgb))
         )
     }
@@ -111,51 +123,74 @@ fun DynamicIslandView(
     val shape = RoundedCornerShape(corner)
     val haptics = LocalHapticFeedback.current
     val activeIndex = allActivities.indexOfFirst { it.id == activity?.id }.coerceAtLeast(0)
+    val gestureModifier = when {
+        isRepositionMode -> Modifier
+            .pointerInput(Unit) {
+                detectTapGestures(onDoubleTap = { onFinishReposition() })
+            }
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragEnd = { onDragEnd() },
+                    onDragCancel = { onDragEnd() },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        onDragDelta(dragAmount.x, dragAmount.y)
+                    }
+                )
+            }
+        else -> Modifier.islandGestures(
+            enabled = isInteractive,
+            hapticsEnabled = settings.hapticsEnabled,
+            hapticFeedback = haptics,
+            bindings = settings.gestures,
+            onAction = onGestureAction
+        )
+    }
 
+    // Soft pill-shaped shadow & glow drawn inside generous transparent padding so
+    // WindowManager overlays NEVER clip a native RenderNode shadow into a rectangle.
     Box(
         modifier = modifier
-            .padding(6.dp) // Breathing room for glow & shadow inside overlay window
-            .then(
-                if (glowEnabled) {
-                    Modifier.drawBehind {
-                        drawRoundRect(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    accent.copy(alpha = 0.34f * settings.edgeGlowIntensity),
-                                    Color.Transparent
-                                ),
-                                radius = size.maxDimension * 0.65f
-                            ),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(
-                                corner.toPx() + 6.dp.toPx(),
-                                corner.toPx() + 6.dp.toPx()
-                            )
-                        )
-                    }
-                } else Modifier
-            )
-            .shadow(
-                elevation = settings.shadowElevationDp.coerceIn(0f, 28f).dp,
-                shape = shape,
-                ambientColor = if (glowEnabled) accent else Color.Black,
-                spotColor = if (glowEnabled) accent else Color.Black
-            )
+            .padding(10.dp)
             .width(width)
             .height(height)
+            .drawBehind {
+                val baseRadius = corner.toPx()
+                if (shadowAlphaScale > 0.02f) {
+                    val layers = 3
+                    for (i in 1..layers) {
+                        val spread = (i * 2.4f).dp.toPx()
+                        val alpha = (0.09f / i) * shadowAlphaScale
+                        drawRoundRect(
+                            color = Color.Black.copy(alpha = alpha),
+                            topLeft = Offset(-spread, -spread + 1.dp.toPx()),
+                            size = Size(size.width + spread * 2f, size.height + spread * 2f),
+                            cornerRadius = CornerRadius(baseRadius + spread, baseRadius + spread)
+                        )
+                    }
+                }
+                if (glowEnabled) {
+                    val glowSpread = if (isRepositionMode) 6.dp.toPx() else 5.dp.toPx()
+                    val glowColor = if (isRepositionMode) Color(0xFF38BDF8) else accent
+                    val glowAlpha = if (isRepositionMode) 0.30f else 0.22f * settings.edgeGlowIntensity
+                    drawRoundRect(
+                        color = glowColor.copy(alpha = glowAlpha),
+                        topLeft = Offset(-glowSpread, -glowSpread),
+                        size = Size(size.width + glowSpread * 2f, size.height + glowSpread * 2f),
+                        cornerRadius = CornerRadius(baseRadius + glowSpread, baseRadius + glowSpread)
+                    )
+                }
+            }
             .clip(shape)
             .background(Brush.linearGradient(listOf(bgStart, bgEnd)))
             .then(
-                if (settings.borderWidthDp > 0.05f) {
-                    Modifier.border(settings.borderWidthDp.dp, borderBrush, shape)
-                } else Modifier
+                when {
+                    isRepositionMode -> Modifier.border(2.dp, borderBrush, shape)
+                    settings.borderWidthDp > 0.05f -> Modifier.border(settings.borderWidthDp.dp, borderBrush, shape)
+                    else -> Modifier
+                }
             )
-            .islandGestures(
-                enabled = isInteractive,
-                hapticsEnabled = settings.hapticsEnabled,
-                hapticFeedback = haptics,
-                bindings = settings.gestures,
-                onAction = onGestureAction
-            ),
+            .then(gestureModifier),
         contentAlignment = Alignment.Center
     ) {
         AnimatedContent(

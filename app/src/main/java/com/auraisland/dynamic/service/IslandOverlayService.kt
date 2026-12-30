@@ -186,6 +186,7 @@ class IslandOverlayService : LifecycleService(), SavedStateRegistryOwner, ViewMo
                 val palette by IslandEventBus.activePalette.collectAsState()
                 val expansion by IslandEventBus.expansionState.collectAsState()
                 val screenOn by IslandEventBus.isScreenOn.collectAsState()
+                val repositionMode by IslandEventBus.repositionMode.collectAsState()
 
                 if (screenOn) {
                     val metrics = computeDisplayMetrics()
@@ -209,6 +210,17 @@ class IslandOverlayService : LifecycleService(), SavedStateRegistryOwner, ViewMo
                             bounds = bounds,
                             artwork = IslandEventBus.getBitmap(activity?.id),
                             isInteractive = true,
+                            isRepositionMode = repositionMode,
+                            onDragDelta = { dxPx, dyPx ->
+                                applyLiveDragDelta(dxPx, dyPx, bounds.widthDp, bounds.heightDp)
+                            },
+                            onDragEnd = {
+                                persistDraggedPosition(bounds.widthDp, bounds.heightDp)
+                            },
+                            onFinishReposition = {
+                                persistDraggedPosition(bounds.widthDp, bounds.heightDp)
+                                IslandEventBus.setRepositionMode(false)
+                            },
                             onGestureAction = { action -> executeGestureAction(action) },
                             onCommand = { cmd -> IslandEventBus.emitCommand(cmd) }
                         )
@@ -223,6 +235,51 @@ class IslandOverlayService : LifecycleService(), SavedStateRegistryOwner, ViewMo
             updateWindowGeometry(currentSettings, IslandEventBus.expansionState.value)
         } catch (_: Throwable) {
             stopSelf()
+        }
+    }
+
+    private fun applyLiveDragDelta(dxPx: Float, dyPx: Float, pillWidthDp: Float, pillHeightDp: Float) {
+        val view = overlayView ?: return
+        val params = layoutParams ?: return
+        val metrics = computeDisplayMetrics()
+        val density = resources.displayMetrics.density
+        val padPx = (10f * density)
+        val maxXPx = (((metrics.widthDp - pillWidthDp) / 2f) * density).coerceAtLeast(0f).toInt()
+        val minYPx = (-padPx).toInt()
+        val maxYPx = ((metrics.heightDp - pillHeightDp) * density - padPx).coerceAtLeast(0f).toInt()
+
+        params.x = (params.x + dxPx.toInt()).coerceIn(-maxXPx, maxXPx)
+        params.y = (params.y + dyPx.toInt()).coerceIn(minYPx, maxYPx)
+        try {
+            windowManager.updateViewLayout(view, params)
+        } catch (_: IllegalArgumentException) {
+            // View not currently attached
+        }
+    }
+
+    private fun persistDraggedPosition(pillWidthDp: Float, pillHeightDp: Float) {
+        val params = layoutParams ?: return
+        val metrics = computeDisplayMetrics()
+        val density = resources.displayMetrics.density.coerceAtLeast(1f)
+        val padDp = 10f
+        val (xFrac, yFrac) = geometryEngine.fractionsFromOffset(
+            horizontalOffsetDp = params.x / density,
+            topMarginDp = (params.y / density) + padDp,
+            pillWidthDp = pillWidthDp,
+            pillHeightDp = pillHeightDp,
+            screenWidthDp = metrics.widthDp,
+            screenHeightDp = metrics.heightDp
+        )
+        val app = application as AuraIslandApp
+        lifecycleScope.launch {
+            app.settingsRepository.update {
+                it.copy(
+                    freePositionEnabled = true,
+                    positionXFraction = xFrac,
+                    positionYFraction = yFrac,
+                    offsetXDp = 0f
+                )
+            }
         }
     }
 
@@ -253,8 +310,9 @@ class IslandOverlayService : LifecycleService(), SavedStateRegistryOwner, ViewMo
             statusBarHeightDp = metrics.statusBarHeightDp
         )
         val density = resources.displayMetrics.density
+        val padPx = (10f * density).toInt()
         params.x = (bounds.horizontalOffsetDp * density).toInt()
-        params.y = (bounds.topMarginDp * density).toInt()
+        params.y = (bounds.topMarginDp * density).toInt() - padPx
         params.width = WindowManager.LayoutParams.WRAP_CONTENT
         params.height = WindowManager.LayoutParams.WRAP_CONTENT
         try {

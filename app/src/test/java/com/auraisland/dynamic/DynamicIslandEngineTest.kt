@@ -265,6 +265,48 @@ class DynamicIslandEngineTest {
     }
 
     @Test
+    fun geometryEngine_freePositionAndVerticalPillar() {
+        val settings = IslandSettings(
+            compactWidthDp = 120f,
+            compactHeightDp = 34f,
+            freePositionEnabled = true,
+            positionXFraction = 0.0f,
+            positionYFraction = 0.5f,
+            isVerticalPillar = true,
+            offsetXDp = 0f
+        )
+        val pillar = geometryEngine.computeBounds(
+            settings = settings,
+            expansionState = IslandExpansionState.COMPACT,
+            screenWidthDp = 400f,
+            screenHeightDp = 800f,
+            isLandscape = false,
+            cutoutTopDp = 32f,
+            cutoutCenterOffsetXDp = 0f,
+            statusBarHeightDp = 32f
+        )
+        assertTrue(pillar.visible)
+        // Vertical pillar swaps width and height
+        assertEquals(34f, pillar.widthDp, 0.5f)
+        assertEquals(120f, pillar.heightDp, 0.5f)
+        // Left edge & mid-height (ignores cutoutTopDp)
+        assertTrue(pillar.horizontalOffsetDp < -150f)
+        assertEquals(340f, pillar.topMarginDp, 2f)
+
+        // Round-trip back into fractions
+        val (fx, fy) = geometryEngine.fractionsFromOffset(
+            horizontalOffsetDp = pillar.horizontalOffsetDp,
+            topMarginDp = pillar.topMarginDp,
+            pillWidthDp = pillar.widthDp,
+            pillHeightDp = pillar.heightDp,
+            screenWidthDp = 400f,
+            screenHeightDp = 800f
+        )
+        assertEquals(0.0f, fx, 0.02f)
+        assertEquals(0.5f, fy, 0.02f)
+    }
+
+    @Test
     fun gestureEngine_classifiesSwipesAndTransitions() {
         assertEquals(GestureType.SWIPE_LEFT, gestureEngine.classifySwipe(-80f, 10f))
         assertEquals(GestureType.SWIPE_RIGHT, gestureEngine.classifySwipe(80f, -8f))

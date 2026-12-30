@@ -83,6 +83,9 @@ object IslandEventBus {
     private val _overlayRunning = MutableStateFlow(false)
     val overlayRunning: StateFlow<Boolean> = _overlayRunning.asStateFlow()
 
+    private val _repositionMode = MutableStateFlow(false)
+    val repositionMode: StateFlow<Boolean> = _repositionMode.asStateFlow()
+
     private val _commands = MutableSharedFlow<IslandCommand>(extraBufferCapacity = 32)
     val commands: SharedFlow<IslandCommand> = _commands.asSharedFlow()
 
@@ -114,6 +117,13 @@ object IslandEventBus {
 
     fun setOverlayRunning(running: Boolean) {
         _overlayRunning.value = running
+    }
+
+    fun setRepositionMode(enabled: Boolean) {
+        _repositionMode.value = enabled
+        if (enabled && _expansionState.value == IslandExpansionState.HIDDEN) {
+            _expansionState.value = IslandExpansionState.COMPACT
+        }
     }
 
     fun setExpansionState(state: IslandExpansionState) {

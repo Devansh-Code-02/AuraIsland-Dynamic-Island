@@ -3,9 +3,12 @@ package com.auraisland.dynamic.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,22 +16,30 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.OpenWith
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +51,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.auraisland.dynamic.data.IslandEventBus
 import com.auraisland.dynamic.data.SettingsRepository
 import com.auraisland.dynamic.engine.DynamicThemeEngine
 import com.auraisland.dynamic.engine.IslandGeometryEngine
@@ -58,6 +73,7 @@ import com.auraisland.dynamic.ui.components.LabeledSlider
 import com.auraisland.dynamic.ui.components.SectionHeader
 import com.auraisland.dynamic.ui.components.ToggleRow
 import com.auraisland.dynamic.ui.island.DynamicIslandView
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 @Composable
@@ -195,59 +211,245 @@ fun CustomizationStudioScreen(
         ) {
             when (selectedTab) {
                 0 -> item {
+                    val repositionMode by IslandEventBus.repositionMode.collectAsState()
+                    GlassCard {
+                        SectionHeader(
+                            title = "Drag Anywhere on Screen",
+                            subtitle = "Move the real pill or pillar freely with your finger"
+                        )
+                        if (repositionMode) {
+                            Button(
+                                onClick = { IslandEventBus.setRepositionMode(false) },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Icon(Icons.Rounded.Lock, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Lock Position (Done Moving)")
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "Drag the glowing pill anywhere over any app. Double-tap it when finished.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            Button(
+                                onClick = { IslandEventBus.setRepositionMode(true) },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Icon(Icons.Rounded.OpenWith, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Enable Live Drag-to-Move")
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        ToggleRow(
+                            title = "Free anywhere placement",
+                            subtitle = "Place anywhere across the entire screen (ignores camera cutout snap)",
+                            checked = settings.freePositionEnabled,
+                            onCheckedChange = { c ->
+                                scope.launch {
+                                    settingsRepository.update { it.copy(freePositionEnabled = c) }
+                                }
+                            }
+                        )
+                        ToggleRow(
+                            title = "Vertical pillar mode",
+                            subtitle = "Rotate compact pill into a slim vertical side pillar",
+                            checked = settings.isVerticalPillar,
+                            onCheckedChange = { c ->
+                                scope.launch {
+                                    settingsRepository.update { it.copy(isVerticalPillar = c) }
+                                }
+                            }
+                        )
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+                    GlassCard {
+                        SectionHeader(
+                            title = "Interactive Screen Map",
+                            subtitle = "Tap or drag inside the phone frame to place anywhere"
+                        )
+                        InteractivePositionPad(
+                            xFraction = settings.positionXFraction,
+                            yFraction = settings.positionYFraction,
+                            isVerticalPillar = settings.isVerticalPillar,
+                            accentColor = Color(resolvedPalette.accentArgb),
+                            onPositionChanged = { x, y ->
+                                scope.launch {
+                                    settingsRepository.update {
+                                        it.copy(
+                                            freePositionEnabled = true,
+                                            positionXFraction = x,
+                                            positionYFraction = y,
+                                            offsetXDp = 0f
+                                        )
+                                    }
+                                }
+                            }
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "Quick Snap Anchors",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        val anchorRows = listOf(
+                            listOf("Top L" to (0f to 0.01f), "Top C" to (0.5f to 0.01f), "Top R" to (1f to 0.01f)),
+                            listOf("Mid L" to (0f to 0.5f), "Center" to (0.5f to 0.5f), "Mid R" to (1f to 0.5f)),
+                            listOf("Bot L" to (0f to 0.96f), "Bot C" to (0.5f to 0.96f), "Bot R" to (1f to 0.96f))
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            anchorRows.forEach { row ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    row.forEach { (label, coords) ->
+                                        val isCurrent = settings.freePositionEnabled &&
+                                            kotlin.math.abs(settings.positionXFraction - coords.first) < 0.08f &&
+                                            kotlin.math.abs(settings.positionYFraction - coords.second) < 0.08f
+                                        FilterChip(
+                                            selected = isCurrent,
+                                            onClick = {
+                                                scope.launch {
+                                                    settingsRepository.update {
+                                                        it.copy(
+                                                            freePositionEnabled = true,
+                                                            positionXFraction = coords.first,
+                                                            positionYFraction = coords.second,
+                                                            offsetXDp = 0f
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            label = { Text(label) },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        LabeledSlider(
+                            label = "Horizontal Position (X)",
+                            valueText = "${(settings.positionXFraction * 100).toInt()}%",
+                            value = settings.positionXFraction,
+                            range = 0f..1f,
+                            onValueChange = { v ->
+                                scope.launch {
+                                    settingsRepository.update {
+                                        it.copy(freePositionEnabled = true, positionXFraction = v)
+                                    }
+                                }
+                            }
+                        )
+                        LabeledSlider(
+                            label = "Vertical Position (Y)",
+                            valueText = "${(settings.positionYFraction * 100).toInt()}%",
+                            value = settings.positionYFraction,
+                            range = 0f..1f,
+                            onValueChange = { v ->
+                                scope.launch {
+                                    settingsRepository.update {
+                                        it.copy(freePositionEnabled = true, positionYFraction = v)
+                                    }
+                                }
+                            }
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    settingsRepository.update {
+                                        it.copy(
+                                            freePositionEnabled = false,
+                                            alignment = IslandAlignment.CENTER,
+                                            positionXFraction = 0.5f,
+                                            positionYFraction = 0.015f,
+                                            isVerticalPillar = false,
+                                            offsetXDp = 0f,
+                                            offsetYDp = 8f,
+                                            adaptToCutout = true
+                                        )
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Rounded.RestartAlt, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Reset to Default Top Center")
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
                     GlassCard {
                         SectionHeader(title = "Dimensions & Corner Radius")
                         LabeledSlider(
-                            label = "Compact Width",
+                            label = if (settings.isVerticalPillar) "Pillar Length" else "Compact Width",
                             valueText = "${settings.compactWidthDp.toInt()} dp",
                             value = settings.compactWidthDp,
-                            range = 96f..240f,
+                            range = 48f..280f,
                             onValueChange = { v -> scope.launch { settingsRepository.update { it.copy(compactWidthDp = v) } } }
                         )
                         LabeledSlider(
-                            label = "Compact Height",
+                            label = if (settings.isVerticalPillar) "Pillar Thickness" else "Compact Height",
                             valueText = "${settings.compactHeightDp.toInt()} dp",
                             value = settings.compactHeightDp,
-                            range = 28f..56f,
+                            range = 24f..140f,
                             onValueChange = { v -> scope.launch { settingsRepository.update { it.copy(compactHeightDp = v) } } }
                         )
                         LabeledSlider(
                             label = "Expanded Width",
                             valueText = "${settings.expandedWidthDp.toInt()} dp",
                             value = settings.expandedWidthDp,
-                            range = 260f..400f,
+                            range = 220f..400f,
                             onValueChange = { v -> scope.launch { settingsRepository.update { it.copy(expandedWidthDp = v) } } }
                         )
                         LabeledSlider(
                             label = "Expanded Height",
                             valueText = "${settings.expandedHeightDp.toInt()} dp",
                             value = settings.expandedHeightDp,
-                            range = 76f..150f,
+                            range = 70f..160f,
                             onValueChange = { v -> scope.launch { settingsRepository.update { it.copy(expandedHeightDp = v) } } }
                         )
                         LabeledSlider(
                             label = "Full View Height",
                             valueText = "${settings.fullHeightDp.toInt()} dp",
                             value = settings.fullHeightDp,
-                            range = 150f..260f,
+                            range = 150f..280f,
                             onValueChange = { v -> scope.launch { settingsRepository.update { it.copy(fullHeightDp = v) } } }
                         )
                         LabeledSlider(
                             label = "Corner Radius",
                             valueText = "${settings.cornerRadiusDp.toInt()} dp",
                             value = settings.cornerRadiusDp,
-                            range = 10f..42f,
+                            range = 4f..60f,
                             onValueChange = { v -> scope.launch { settingsRepository.update { it.copy(cornerRadiusDp = v) } } }
                         )
                     }
                     Spacer(Modifier.height(10.dp))
                     GlassCard {
-                        SectionHeader(title = "Position & Camera Cutout")
+                        SectionHeader(
+                            title = "Fine-Tune Offsets & Cutout",
+                            subtitle = "Nudge pixel-perfectly away from status icons"
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             IslandAlignment.entries.forEach { align ->
                                 FilterChip(
-                                    selected = settings.alignment == align,
-                                    onClick = { scope.launch { settingsRepository.update { it.copy(alignment = align) } } },
+                                    selected = !settings.freePositionEnabled && settings.alignment == align,
+                                    onClick = {
+                                        scope.launch {
+                                            settingsRepository.update {
+                                                it.copy(freePositionEnabled = false, alignment = align)
+                                            }
+                                        }
+                                    },
                                     label = { Text(align.displayName.removePrefix("Top ")) }
                                 )
                             }
@@ -256,19 +458,19 @@ fun CustomizationStudioScreen(
                             label = "Horizontal Offset",
                             valueText = "${settings.offsetXDp.toInt()} dp",
                             value = settings.offsetXDp,
-                            range = -90f..90f,
+                            range = -180f..180f,
                             onValueChange = { v -> scope.launch { settingsRepository.update { it.copy(offsetXDp = v) } } }
                         )
                         LabeledSlider(
-                            label = "Vertical Offset",
+                            label = "Top Bar Offset (Y)",
                             valueText = "${settings.offsetYDp.toInt()} dp",
                             value = settings.offsetYDp,
-                            range = 0f..56f,
+                            range = 0f..160f,
                             onValueChange = { v -> scope.launch { settingsRepository.update { it.copy(offsetYDp = v) } } }
                         )
                         ToggleRow(
                             title = "Adapt to camera cutout",
-                            subtitle = "Automatically aligns with DisplayCutout punch-holes",
+                            subtitle = "Only active when Free anywhere placement is off",
                             checked = settings.adaptToCutout,
                             onCheckedChange = { c -> scope.launch { settingsRepository.update { it.copy(adaptToCutout = c) } } }
                         )
@@ -521,3 +723,104 @@ fun CustomizationStudioScreen(
         }
     }
 }
+
+@Composable
+private fun InteractivePositionPad(
+    xFraction: Float,
+    yFraction: Float,
+    isVerticalPillar: Boolean,
+    accentColor: Color,
+    onPositionChanged: (Float, Float) -> Unit
+) {
+    val pillW = if (isVerticalPillar) 16.dp else 48.dp
+    val pillH = if (isVerticalPillar) 46.dp else 14.dp
+    val currentX = androidx.compose.runtime.rememberUpdatedState(xFraction)
+    val currentY = androidx.compose.runtime.rememberUpdatedState(yFraction)
+    val currentCallback = androidx.compose.runtime.rememberUpdatedState(onPositionChanged)
+
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .width(168.dp)
+                .height(312.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF0E1322), Color(0xFF161C30), Color(0xFF0D111E))
+                    )
+                )
+                .border(2.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(28.dp))
+                .pointerInput(isVerticalPillar) {
+                    detectTapGestures { offset ->
+                        val nx = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                        val ny = (offset.y / size.height.toFloat()).coerceIn(0f, 1f)
+                        currentCallback.value(nx, ny)
+                    }
+                }
+                .pointerInput(isVerticalPillar) {
+                    detectDragGestures { change, _ ->
+                        change.consume()
+                        val nx = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                        val ny = (change.position.y / size.height.toFloat()).coerceIn(0f, 1f)
+                        currentCallback.value(nx, ny)
+                    }
+                }
+        ) {
+            // Subtle center guide crosshair
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .width(1.dp)
+                    .fillMaxSize()
+                    .background(Color.White.copy(alpha = 0.06f))
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .height(1.dp)
+                    .fillMaxWidth()
+                    .background(Color.White.copy(alpha = 0.06f))
+            )
+            // Subtle simulated camera hole at top center
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 9.dp)
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.22f))
+            )
+            // Subtle gesture bar at bottom
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 8.dp)
+                    .width(46.dp)
+                    .height(3.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.22f))
+            )
+
+            // Live pill/pillar marker positioned cleanly by xFraction / yFraction
+            val padPx = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.toPx() }
+            val usableW = (constraints.maxWidth - with(androidx.compose.ui.platform.LocalDensity.current) { pillW.toPx() } - padPx * 2f).coerceAtLeast(0f)
+            val usableH = (constraints.maxHeight - with(androidx.compose.ui.platform.LocalDensity.current) { pillH.toPx() } - padPx * 2f).coerceAtLeast(0f)
+            val markerX = (padPx + usableW * currentX.value.coerceIn(0f, 1f)).roundToInt()
+            val markerY = (padPx + usableH * currentY.value.coerceIn(0f, 1f)).roundToInt()
+
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(markerX, markerY) }
+                    .width(pillW)
+                    .height(pillH)
+                    .clip(CircleShape)
+                    .background(Color.Black)
+                    .border(1.5.dp, accentColor, CircleShape)
+            )
+        }
+    }
+}
+

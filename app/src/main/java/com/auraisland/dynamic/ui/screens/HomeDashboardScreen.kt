@@ -22,6 +22,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Gesture
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Security
@@ -30,7 +32,9 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -246,6 +250,37 @@ fun HomeDashboardScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                     ) {
                         Text("Complete Permission Setup (${permissions.grantedCount}/6)")
+                    }
+                } else if (settings.masterEnabled && permissions.overlayGranted) {
+                    val repositionMode by IslandEventBus.repositionMode.collectAsState()
+                    Spacer(Modifier.height(12.dp))
+                    if (repositionMode) {
+                        Button(
+                            onClick = { IslandEventBus.setRepositionMode(false) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30D158))
+                        ) {
+                            Icon(Icons.Rounded.Lock, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Lock Island Position (Done Moving)")
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Drag the glowing pill anywhere on your screen, or double-tap it to lock.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else {
+                        OutlinedButton(
+                            onClick = { IslandEventBus.setRepositionMode(true) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(Icons.Rounded.OpenWith, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Move Island Anywhere on Screen")
+                        }
                     }
                 }
             }

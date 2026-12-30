@@ -109,6 +109,90 @@ internal fun CompactIslandContent(
     val iconSize = settings.iconSizeDp.coerceIn(14f, 26f).dp
     val fontFamily = settings.fontFamily.toComposeFontFamily()
 
+    if (settings.isVerticalPillar) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            if (activity == null) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(accent.copy(alpha = 0.8f))
+                )
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(22.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.25f))
+                )
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF1A1F2E))
+                )
+                return@Column
+            }
+            when (activity) {
+                is IslandActivity.Music -> {
+                    AlbumArtThumbnail(
+                        bitmap = artwork,
+                        sizeDp = (settings.compactHeightDp - 10f).coerceIn(20f, 32f),
+                        accent = accent,
+                        isPlaying = activity.isPlaying,
+                        animated = settings.animatedArtworkEnabled
+                    )
+                    AudioEqualizerBars(isPlaying = activity.isPlaying, color = accent, barCount = 3, heightDp = 16f)
+                }
+                is IslandActivity.Call -> {
+                    Icon(
+                        imageVector = if (activity.state == IslandActivity.CallState.MISSED) Icons.Rounded.CallMissed else Icons.Rounded.Call,
+                        contentDescription = null,
+                        tint = if (activity.state == IslandActivity.CallState.MISSED) Color(0xFFFF453A) else Color(0xFF30D158),
+                        modifier = Modifier.size(iconSize * 0.85f)
+                    )
+                    Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(accent))
+                }
+                is IslandActivity.Navigation -> {
+                    Icon(turnIcon(activity.direction), contentDescription = null, tint = accent, modifier = Modifier.size(iconSize * 0.85f))
+                    Text(activity.distance.take(4), color = onBg, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+                is IslandActivity.Timer -> {
+                    Icon(if (activity.kind == IslandActivity.ClockKind.ALARM) Icons.Rounded.Alarm else Icons.Rounded.Timer, contentDescription = null, tint = accent, modifier = Modifier.size(iconSize * 0.8f))
+                    Text(activity.displayTime.take(5), color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, maxLines = 1)
+                }
+                is IslandActivity.Battery -> {
+                    Icon(Icons.Rounded.BatteryChargingFull, contentDescription = null, tint = accent, modifier = Modifier.size(iconSize * 0.85f))
+                    Text("${activity.percent}%", color = accent, fontSize = 9.5.sp, fontWeight = FontWeight.Bold)
+                }
+                is IslandActivity.DeviceStatus -> {
+                    val icon = when (activity.kind) {
+                        IslandActivity.DeviceKind.BLUETOOTH -> Icons.Rounded.Bluetooth
+                        IslandActivity.DeviceKind.WIFI -> Icons.Rounded.Wifi
+                        IslandActivity.DeviceKind.CAMERA -> Icons.Rounded.Videocam
+                    }
+                    Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(iconSize * 0.8f))
+                    Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(if (activity.isConnected) Color(0xFF30D158) else Color(0xFFFF453A)))
+                }
+                is IslandActivity.Download -> {
+                    Icon(Icons.Rounded.Download, contentDescription = null, tint = accent, modifier = Modifier.size(iconSize * 0.8f))
+                    Text("${(activity.fraction * 100f).toInt()}%", color = onBg, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+                is IslandActivity.Notification -> {
+                    Icon(Icons.Rounded.Notifications, contentDescription = null, tint = accent, modifier = Modifier.size(iconSize * 0.85f))
+                    Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(accent))
+                }
+            }
+        }
+        return
+    }
+
     Row(
         modifier = Modifier
             .fillMaxSize()

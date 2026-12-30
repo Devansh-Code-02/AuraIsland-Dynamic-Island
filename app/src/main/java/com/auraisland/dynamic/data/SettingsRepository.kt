@@ -53,6 +53,10 @@ class SettingsRepository(private val context: Context) {
         val FULL_HEIGHT = floatPreferencesKey("full_height_dp")
         val CORNER_RADIUS = floatPreferencesKey("corner_radius_dp")
         val ALIGNMENT = stringPreferencesKey("alignment")
+        val FREE_POSITION = booleanPreferencesKey("free_position_enabled")
+        val POS_X_FRAC = floatPreferencesKey("position_x_fraction")
+        val POS_Y_FRAC = floatPreferencesKey("position_y_fraction")
+        val VERTICAL_PILLAR = booleanPreferencesKey("is_vertical_pillar")
         val OFFSET_X = floatPreferencesKey("offset_x_dp")
         val OFFSET_Y = floatPreferencesKey("offset_y_dp")
         val ADAPT_CUTOUT = booleanPreferencesKey("adapt_cutout")
@@ -135,6 +139,10 @@ class SettingsRepository(private val context: Context) {
             alignment = prefs[Keys.ALIGNMENT]?.let { n ->
                 IslandAlignment.entries.firstOrNull { it.name == n }
             } ?: d.alignment,
+            freePositionEnabled = prefs[Keys.FREE_POSITION] ?: d.freePositionEnabled,
+            positionXFraction = prefs[Keys.POS_X_FRAC] ?: d.positionXFraction,
+            positionYFraction = prefs[Keys.POS_Y_FRAC] ?: d.positionYFraction,
+            isVerticalPillar = prefs[Keys.VERTICAL_PILLAR] ?: d.isVerticalPillar,
             offsetXDp = prefs[Keys.OFFSET_X] ?: d.offsetXDp,
             offsetYDp = prefs[Keys.OFFSET_Y] ?: d.offsetYDp,
             adaptToCutout = prefs[Keys.ADAPT_CUTOUT] ?: d.adaptToCutout,
@@ -343,6 +351,10 @@ class SettingsRepository(private val context: Context) {
             alignment = prefs[Keys.ALIGNMENT]?.let { n ->
                 IslandAlignment.entries.firstOrNull { it.name == n }
             } ?: d.alignment,
+            freePositionEnabled = prefs[Keys.FREE_POSITION] ?: d.freePositionEnabled,
+            positionXFraction = prefs[Keys.POS_X_FRAC] ?: d.positionXFraction,
+            positionYFraction = prefs[Keys.POS_Y_FRAC] ?: d.positionYFraction,
+            isVerticalPillar = prefs[Keys.VERTICAL_PILLAR] ?: d.isVerticalPillar,
             offsetXDp = prefs[Keys.OFFSET_X] ?: d.offsetXDp,
             offsetYDp = prefs[Keys.OFFSET_Y] ?: d.offsetYDp,
             adaptToCutout = prefs[Keys.ADAPT_CUTOUT] ?: d.adaptToCutout,
@@ -416,6 +428,10 @@ class SettingsRepository(private val context: Context) {
         prefs[Keys.FULL_HEIGHT] = s.fullHeightDp
         prefs[Keys.CORNER_RADIUS] = s.cornerRadiusDp
         prefs[Keys.ALIGNMENT] = s.alignment.name
+        prefs[Keys.FREE_POSITION] = s.freePositionEnabled
+        prefs[Keys.POS_X_FRAC] = s.positionXFraction
+        prefs[Keys.POS_Y_FRAC] = s.positionYFraction
+        prefs[Keys.VERTICAL_PILLAR] = s.isVerticalPillar
         prefs[Keys.OFFSET_X] = s.offsetXDp
         prefs[Keys.OFFSET_Y] = s.offsetYDp
         prefs[Keys.ADAPT_CUTOUT] = s.adaptToCutout
