@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="aura_background">#07080C</color>
+    <color name="aura_surface">#12141D</color>
+    <color name="aura_primary">#6C8CFF</color>
+    <color name="aura_accent_emerald">#1DB954</color>
+    <color name="aura_accent_violet">#9B6BFF</color>
+    <color name="ic_launcher_background">#0B0D14</color>
+</resources>

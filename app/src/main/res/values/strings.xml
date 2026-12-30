@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AuraIsland</string>
+    <string name="notification_listener_label">AuraIsland Live Activities</string>
+    <string name="accessibility_service_label">AuraIsland Gesture Actions (Optional)</string>
+    <string name="accessibility_service_description">Used only when you explicitly bind a Dynamic Island gesture to a global system action such as Lock Screen, Screenshot, Back, Recents, or opening the notification shade. AuraIsland does not read screen contents.</string>
+    <string name="qs_tile_label">Dynamic Island</string>
+    <string name="overlay_channel_name">Dynamic Island Service</string>
+    <string name="overlay_channel_desc">Keeps the interactive Dynamic Island overlay active while enabled.</string>
+    <string name="overlay_notif_title">AuraIsland is active</string>
+    <string name="overlay_notif_text">Tap to customize appearance, themes, or pause the Dynamic Island.</string>
+    <string name="overlay_notif_pause">Pause</string>
+</resources>
